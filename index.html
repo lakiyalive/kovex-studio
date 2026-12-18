@@ -103,18 +103,34 @@
   let DOWNLOAD_URL = "https://github.com/lakiyalive/kovex-studio/releases/latest/download/Kovex.Studio.Setup.4.0.0.exe";
   let LATEST_VER = "4.0.0";
 
-  fetch("./version.json?t=" + Date.now())
-    .then((r) => r.json())
-    .then((data) => {
-      if (data.version) LATEST_VER = data.version;
-      if (data.download_url) DOWNLOAD_URL = data.download_url;
-      const dev = data.developer || "LAKIYA LIVE";
-      document.getElementById("ver_badge").innerHTML =
-        `● v${LATEST_VER} Windows 10 / 11 (64-bit) &bull; Developer: ${dev}`;
-      document.getElementById("dl_btn").textContent =
-        `⬇ Download Kovex Studio v${LATEST_VER} (Windows)`;
+  function applyReleaseUI(ver, url, dev) {
+    if (ver) LATEST_VER = String(ver).replace(/^v/i, "");
+    if (url) DOWNLOAD_URL = url;
+    document.getElementById("ver_badge").innerHTML =
+      `● v${LATEST_VER} Windows 10 / 11 (64-bit) &bull; Developer: ${dev || "LAKIYA LIVE"}`;
+    document.getElementById("dl_btn").textContent =
+      `⬇ Download Kovex Studio v${LATEST_VER} (Windows)`;
+  }
+
+  fetch("https://api.github.com/repos/lakiyalive/kovex-studio/releases/latest?t=" + Date.now())
+    .then((r) => r.ok ? r.json() : Promise.reject())
+    .then((rel) => {
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const exe =
+        assets.find((a) => /setup.*\.exe$/i.test(a.name || "")) ||
+        assets.find((a) => /\.exe$/i.test(a.name || ""));
+      if (rel.tag_name && exe && exe.browser_download_url) {
+        applyReleaseUI(rel.tag_name, exe.browser_download_url, "LAKIYA LIVE");
+      } else {
+        throw new Error("No exe asset");
+      }
     })
-    .catch(() => {});
+    .catch(() => {
+      fetch("./version.json?t=" + Date.now())
+        .then((r) => r.json())
+        .then((data) => applyReleaseUI(data.version, data.download_url, data.developer))
+        .catch(() => {});
+    });
 
   document.getElementById("dl_btn").addEventListener("click", () => {
     document.getElementById("hidden_dl_frame").src = DOWNLOAD_URL;
